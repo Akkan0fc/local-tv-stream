@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import pathlib
 import tempfile
+import time
 import unittest
 
 from local_tv_stream.server import (
@@ -111,6 +112,17 @@ class ServerTest(unittest.TestCase):
         status, _, _ = self._req("GET", "/../pyproject.toml")
         self.assertEqual(status, 404)
 
+    def _wait_for_bytes(self, expected: int, timeout: float = 2.0) -> int:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            with self.state.lock:
+                current = self.state.bytes_sent
+            if current == expected:
+                return current
+            time.sleep(0.01)
+        with self.state.lock:
+            return self.state.bytes_sent
+
     def test_folder_mode_and_stats(self) -> None:
         self.state.load_target(self.dir)
         status, _, body = self._req("GET", "/")
@@ -123,12 +135,12 @@ class ServerTest(unittest.TestCase):
         status, _, data0 = self._req("GET", "/play/0")
         self.assertEqual(status, 200)
         self.assertEqual(data0, b"MKVDATA")
-        self.assertEqual(self.state.bytes_sent, 7)
+        self.assertEqual(self._wait_for_bytes(7), 7)
 
         status, _, data1 = self._req("GET", "/play/1")
         self.assertEqual(status, 200)
         self.assertEqual(data1, self.payload)
-        self.assertEqual(self.state.bytes_sent, 7 + len(self.payload))
+        self.assertEqual(self._wait_for_bytes(7 + len(self.payload)), 7 + len(self.payload))
 
     def test_html_escaping_for_special_filenames(self) -> None:
         special = self.dir / "a & b 'clip'.mp4"

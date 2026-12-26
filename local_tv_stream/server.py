@@ -107,7 +107,7 @@ def find_sidecar_vtt(video_path: Path) -> Path | None:
     stem = video_path.stem
     exact = parent / f"{stem}.vtt"
     if exact.is_file():
-        return exact
+        return exact.resolve()
 
     base = re.sub(
         r"\s*\((?:subtitled|aligned|embedded|fixed)\)\s*$", "", stem, flags=re.I
@@ -122,12 +122,12 @@ def find_sidecar_vtt(video_path: Path) -> Path | None:
     for preferred in (f"{base} (aligned).vtt", f"{base}.vtt"):
         for cand in candidates:
             if cand.name.lower() == preferred.lower():
-                return cand
+                return cand.resolve()
 
     matching = [c for c in candidates if c.stem.lower().startswith(base.lower())]
     if matching:
         matching.sort(key=lambda p: (0 if "aligned" in p.stem.lower() else 1, natural_key(p.name)))
-        return matching[0]
+        return matching[0].resolve()
     return None
 
 
